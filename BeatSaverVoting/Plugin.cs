@@ -57,6 +57,9 @@ namespace BeatSaverVoting
 
         internal const string BeatsaverURL = "https://api.beatsaver.com";
         private static readonly string VotedSongsPath = $"{Environment.CurrentDirectory}/UserData/votedSongs.json";
+        private static readonly object VoteFileLock = new object();
+        private static bool _voteHistoryLoaded;
+        private static bool _preserveMalformedHistory;
         internal static Dictionary<string, SongVote> votedSongs = new Dictionary<string, SongVote>(StringComparer.OrdinalIgnoreCase);
 
         internal static HMUI.TableView tableView;
@@ -69,6 +72,8 @@ namespace BeatSaverVoting
         [OnStart]
         public async Task OnApplicationStart()
         {
+            LoadVotes();
+
             BSEvents.lateMenuSceneLoadedFresh += BSEvents_menuSceneLoadedFresh;
             BSEvents.gameSceneLoaded += BSEvents_gameSceneLoaded;
 
@@ -80,18 +85,6 @@ namespace BeatSaverVoting
 
             _harmony = new Harmony("com.kyle1413.BeatSaber.BeatSaverVoting");
             _harmony.PatchAll(Assembly.GetExecutingAssembly());
-
-            if (!File.Exists(VotedSongsPath))
-            {
-                File.WriteAllText(VotedSongsPath, JsonConvert.SerializeObject(votedSongs), Encoding.UTF8);
-            }
-            else
-            {
-                var loaded = JsonConvert.DeserializeObject<Dictionary<string, SongVote>>(File.ReadAllText(VotedSongsPath, Encoding.UTF8));
-                if (loaded != null)
-                    foreach (var entry in loaded)
-                        votedSongs[entry.Key] = entry.Value;
-            }
         }
 
         [OnExit]
@@ -149,9 +142,131 @@ namespace BeatSaverVoting
             Utilities.Logging.log = pluginLogger;
         }
 
+        private static Dictionary<string, SongVote> ReadVotes(string path)
+        {
+            return JsonConvert.DeserializeObject<Dictionary<string, SongVote>>(File.ReadAllText(path, Encoding.UTF8))
+                ?? throw new JsonSerializationException("Vote history must contain a JSON object.");
+        }
+
+        private static void LoadVotes()
+        {
+            lock (VoteFileLock)
+            {
+                Dictionary<string, SongVote> loaded;
+                var recover = false;
+                try
+                {
+                    loaded = ReadVotes(VotedSongsPath);
+                }
+                catch (IOException exception) when (exception is FileNotFoundException || exception is DirectoryNotFoundException)
+                {
+                    loaded = null;
+                    recover = true;
+                }
+                catch (JsonException exception)
+                {
+                    loaded = null;
+                    recover = true;
+                    _preserveMalformedHistory = true;
+                    Utilities.Logging.log.Warn($"Vote history '{VotedSongsPath}' is damaged; the original will be preserved during recovery. {exception.Message}");
+                }
+                catch (Exception exception)
+                {
+                    Utilities.Logging.log.Error($"Cannot read vote history '{VotedSongsPath}'. Voting can continue, but history writes are disabled for this session to protect the existing file. {exception}");
+                    return;
+                }
+
+                if (recover)
+                {
+                    var backupPath = VotedSongsPath + ".bak";
+                    try
+                    {
+                        loaded = ReadVotes(backupPath);
+                        Utilities.Logging.log.Warn($"Recovered vote history from '{backupPath}'.");
+                    }
+                    catch (IOException exception) when (exception is FileNotFoundException || exception is DirectoryNotFoundException)
+                    {
+                    }
+                    catch (JsonException exception)
+                    {
+                        Utilities.Logging.log.Warn($"Cannot recover vote history from '{backupPath}'; voting will use an empty history. {exception}");
+                    }
+                    catch (Exception exception)
+                    {
+                        Utilities.Logging.log.Error($"Cannot read vote history backup '{backupPath}'. Voting can continue, but history writes are disabled for this session to protect the backup. {exception}");
+                        return;
+                    }
+                }
+
+                if (loaded != null)
+                    foreach (var entry in loaded)
+                        votedSongs[entry.Key] = entry.Value;
+
+                _voteHistoryLoaded = true;
+                if (recover)
+                    WriteVotes();
+            }
+        }
+
         public static void WriteVotes()
         {
-            File.WriteAllText(VotedSongsPath, JsonConvert.SerializeObject(votedSongs), Encoding.UTF8);
+            lock (VoteFileLock)
+            {
+                if (!_voteHistoryLoaded)
+                {
+                    Utilities.Logging.log.Warn("Vote history has not been read safely; the existing file will not be overwritten.");
+                    return;
+                }
+
+                string temporaryPath = null;
+                try
+                {
+                    var json = JsonConvert.SerializeObject(votedSongs);
+                    Directory.CreateDirectory(Path.GetDirectoryName(VotedSongsPath));
+                    temporaryPath = VotedSongsPath + "." + Guid.NewGuid().ToString("N") + ".tmp";
+                    using (var stream = new FileStream(temporaryPath, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+                    {
+                        using (var writer = new StreamWriter(stream, Encoding.UTF8, 1024, true))
+                            writer.Write(json);
+                        stream.Flush(true);
+                    }
+
+                    if (File.Exists(VotedSongsPath))
+                    {
+                        // Damaged originals must survive later rotation of the last-good backup.
+                        var backupPath = _preserveMalformedHistory
+                            ? VotedSongsPath + ".corrupt-" + DateTime.UtcNow.ToString("yyyyMMddTHHmmssfffZ") + "-" + Guid.NewGuid().ToString("N") + ".bak"
+                            : VotedSongsPath + ".bak";
+                        File.Replace(temporaryPath, VotedSongsPath, backupPath);
+                        if (_preserveMalformedHistory)
+                            Utilities.Logging.log.Warn($"Preserved damaged vote history at '{backupPath}'.");
+                    }
+                    else
+                    {
+                        File.Move(temporaryPath, VotedSongsPath);
+                    }
+
+                    _preserveMalformedHistory = false;
+                }
+                catch (Exception exception)
+                {
+                    Utilities.Logging.log.Error($"Cannot save vote history '{VotedSongsPath}'; the accepted vote remains in memory. {exception}");
+                }
+                finally
+                {
+                    if (temporaryPath != null)
+                    {
+                        try
+                        {
+                            File.Delete(temporaryPath);
+                        }
+                        catch (Exception exception)
+                        {
+                            Utilities.Logging.log.Warn($"Cannot remove temporary vote history '{temporaryPath}'. {exception}");
+                        }
+                    }
+                }
+            }
         }
 
     }
