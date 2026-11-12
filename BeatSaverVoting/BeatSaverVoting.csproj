@@ -4,7 +4,7 @@
   <PropertyGroup>
     <ImportBSMTTargets>true</ImportBSMTTargets>
     <BSMTProjectType>BSIPA</BSMTProjectType>
-    <GameDirectory>D:\BSManager\BSInstances\1.45.3</GameDirectory>
+    <GameDirectory>D:\BSManager\BSInstances\1.46.0</GameDirectory>
     <CopyPDB>false</CopyPDB>
     <DisableCopyToGame>false</DisableCopyToGame>
     <Configuration Condition=" '$(Configuration)' == '' ">Debug</Configuration>
