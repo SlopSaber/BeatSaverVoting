@@ -1,4 +1,5 @@
-﻿using BeatSaberMarkupLanguage;
+using BeatSaberMarkupLanguage;
+using Legato.Presentation;
 using BeatSaberMarkupLanguage.Attributes;
 using BeatSaberMarkupLanguage.Components;
 using System.Linq;
@@ -102,7 +103,7 @@ namespace BeatSaverVoting.UI
 
             try
             {
-                BSMLParser.Instance.Parse(BeatSaberMarkupLanguage.Utilities.GetResourceContent(Assembly.GetExecutingAssembly(), "BeatSaverVoting.UI.votingUI.bsml"), resultsView.gameObject, this);
+                BsmlParser.Instance.Parse(BeatSaberMarkupLanguage.Utilities.GetResourceContent(Assembly.GetExecutingAssembly(), "BeatSaverVoting.UI.votingUI.bsml"), resultsView.gameObject, this);
             }
             catch (InvalidOperationException exception) when (exception.Message.Contains("BSMLParser has not initialized"))
             {
