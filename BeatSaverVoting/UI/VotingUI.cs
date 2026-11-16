@@ -192,11 +192,11 @@ namespace BeatSaverVoting.UI
 
             yield return www.SendWebRequest();
 
-            if (www.result == UnityWebRequest.Result.ConnectionError || www.result == UnityWebRequest.Result.ProtocolError)
+            if (Legato.Unity.WebRequestCompatibility.IsConnectionError(www) || Legato.Unity.WebRequestCompatibility.IsProtocolError(www))
             {
                 Logging.log.Error($"Unable to connect to {Plugin.BeatsaverURL}! " +
-                                  (www.result == UnityWebRequest.Result.ConnectionError ? $"Network error: {www.error}" :
-                                      (www.result == UnityWebRequest.Result.ProtocolError ? $"HTTP error: {www.error}" : "Unknown error")));
+                                  (Legato.Unity.WebRequestCompatibility.IsConnectionError(www) ? $"Network error: {www.error}" :
+                                      (Legato.Unity.WebRequestCompatibility.IsProtocolError(www) ? $"HTTP error: {www.error}" : "Unknown error")));
             }
             else
             {
