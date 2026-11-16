@@ -49,6 +49,7 @@ namespace BeatSaverVoting.UI
             public string hash;
         }
 
+        private Legato.Platform.PlatformAuthentication _authentication;
         internal BeatmapLevel lastSong;
         private Song _lastBeatSaverSong;
         private readonly string _userAgent = $"BeatSaverVoting/{Assembly.GetExecutingAssembly().GetName().Version}";
@@ -92,6 +93,9 @@ namespace BeatSaverVoting.UI
             var resultsView = Resources.FindObjectsOfTypeAll<ResultsViewController>().FirstOrDefault();
 
             if (!resultsView) return false;
+            var platformModel = Resources.FindObjectsOfTypeAll<PlatformLeaderboardsModel>().FirstOrDefault();
+            if (platformModel == null) return false;
+            _authentication = Legato.Platform.PlatformAuthentication.FromLeaderboards(platformModel);
             
 
             try
@@ -308,7 +312,7 @@ namespace BeatSaverVoting.UI
         {
             UpdateView("Voting...");
 
-            var task = _userModel.user.GetAccessTokenAsync();
+            var task = _authentication.GetCredentials();
             while (!task.IsCompleted)
                 yield return null;
             if (task.IsFaulted || task.IsCanceled)
@@ -317,14 +321,15 @@ namespace BeatSaverVoting.UI
                 callback?.Invoke(hash, false, false, currentVoteCount);
                 yield break;
             }
-            var authToken = task.Result;
-            var userId = _userModel.user.userId.ToString();
+            var credentials = task.Result;
+            var authToken = credentials.Proof;
+            var userId = credentials.UserId;
 
-            if (_userModel.vendor == Vendor.Valve)
+            if (credentials.Platform == Legato.Platform.AuthenticationPlatform.Steam)
             {
                 yield return PerformVote(hash, new Payload {auth = new Auth { steamId = userId, proof = authToken }, direction = upvote, hash = hash}, currentVoteCount, callback);
             }
-            else if (_userModel.vendor == Vendor.Meta)
+            else if (credentials.Platform == Legato.Platform.AuthenticationPlatform.Meta)
             {
                 yield return PerformVote(hash, new Payload { auth = new Auth { oculusId = userId, proof = authToken }, direction = upvote, hash = hash}, currentVoteCount, callback);
             }
@@ -341,12 +346,12 @@ namespace BeatSaverVoting.UI
         private IEnumerator PerformVote(string hash, Payload payload, int currentVoteCount, VoteCallback callback)
         {
             var json = JsonConvert.SerializeObject(payload);
-            using var voteWWW = UnityWebRequest.Post($"{Plugin.BeatsaverURL}/vote", json, "application/json");
+            using var voteWWW = Legato.Unity.WebRequestCompatibility.PostJson($"{Plugin.BeatsaverURL}/vote", json);
             voteWWW.SetRequestHeader("user-agent", _userAgent);
             voteWWW.timeout = 30;
             yield return voteWWW.SendWebRequest();
 
-            if (voteWWW.result == UnityWebRequest.Result.ConnectionError)
+            if (Legato.Unity.WebRequestCompatibility.IsConnectionError(voteWWW))
             {
                 Logging.log.Error(voteWWW.error);
                 callback?.Invoke(hash, false, false, currentVoteCount);

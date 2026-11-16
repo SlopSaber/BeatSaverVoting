@@ -155,6 +155,11 @@
     </Reference>
   </ItemGroup>
   <ItemGroup>
+    <Reference Include="BeatmapCore" HintPath="$(GameDirectory)\Beat Saber_Data\Managed\BeatmapCore.dll" Private="false" />
+    <Reference Include="GameplayCore" HintPath="$(GameDirectory)\Beat Saber_Data\Managed\GameplayCore.dll" Private="false" />
+    <Reference Include="OculusStudios.Platform.Core" HintPath="$(GameDirectory)\Beat Saber_Data\Managed\OculusStudios.Platform.Core.dll" Private="false" />
+  </ItemGroup>
+  <ItemGroup>
     <Compile Include="CoroutineWithData.cs" />
     <Compile Include="HarmonyPatches\LevelSelectionPatch.cs" />
     <Compile Include="Plugin.cs" />
@@ -184,6 +189,7 @@
     <LegatoEnableBeatmapKeys>true</LegatoEnableBeatmapKeys>
     <LegatoEnableCounterGameplay>true</LegatoEnableCounterGameplay>
     <LegatoEnableWebRequests>true</LegatoEnableWebRequests>
+    <LegatoEnablePlatformAuthentication>true</LegatoEnablePlatformAuthentication>
     <LegatoEnablePolyfills>false</LegatoEnablePolyfills>
     <LegatoEnableNativeTypeAliases>true</LegatoEnableNativeTypeAliases>
     <LegatoEnableNativeBeatmapAliases>true</LegatoEnableNativeBeatmapAliases>
@@ -191,7 +197,7 @@
     <LegatoManifestFile>manifest.json</LegatoManifestFile>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="LegatoBS" Version="0.1.2-local.171" PrivateAssets="all" />
+    <PackageReference Include="LegatoBS" Version="0.1.2-local.172" PrivateAssets="all" />
   </ItemGroup>
   <Import Project="Sdk.targets" Sdk="Microsoft.NET.Sdk" />
   <Import Project="..\BSIPA.Layout.targets" Condition="Exists('$(GameDirectory)\IPA\Data\Managed\IPA.Loader.dll') OR Exists('$(BeatSaberDir)\IPA\Data\Managed\IPA.Loader.dll')" />

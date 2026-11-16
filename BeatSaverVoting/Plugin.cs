@@ -100,7 +100,8 @@ namespace BeatSaverVoting
 
         private static void BSEvents_gameSceneLoaded()
         {
-            VotingView.lastSong = BS_Utils.Plugin.LevelData.GameplayCoreSceneSetupData?.beatmapLevel;
+            var data = BS_Utils.Plugin.LevelData.GameplayCoreSceneSetupData;
+            VotingView.lastSong = data == null ? null : Legato.Gameplay.GameplaySceneAccess.Level(data);
         }
 
         private static void BSEvents_menuSceneLoadedFresh(ScenesTransitionSetupData data)
