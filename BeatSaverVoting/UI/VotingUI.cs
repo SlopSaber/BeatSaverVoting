@@ -19,7 +19,6 @@ using HMUI;
 using IPA.Utilities;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
-using OculusStudios.Platform.Core;
 using UnityEngine.UI;
 using UnityEngine.XR;
 
@@ -52,7 +51,6 @@ namespace BeatSaverVoting.UI
 
         internal BeatmapLevel lastSong;
         private Song _lastBeatSaverSong;
-        private IPlatform _userModel;
         private readonly string _userAgent = $"BeatSaverVoting/{Assembly.GetExecutingAssembly().GetName().Version}";
         [UIComponent("voteTitle")]
         public TextMeshProUGUI voteTitle;
@@ -95,11 +93,6 @@ namespace BeatSaverVoting.UI
 
             if (!resultsView) return false;
             
-            var platformLeaderboardsModel = Resources.FindObjectsOfTypeAll<PlatformLeaderboardsModel>().FirstOrDefault();
-            
-            if (!platformLeaderboardsModel) return false;
-
-            _userModel = platformLeaderboardsModel._platform;
 
             try
             {

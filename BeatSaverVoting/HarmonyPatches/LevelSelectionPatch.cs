@@ -7,9 +7,9 @@ namespace BeatSaverVoting.HarmonyPatches
     [HarmonyPatch("SetDataFromLevelAsync", MethodType.Normal)]
     internal class LevelListTableCellSetDataFromLevel
     {
-        private static void Postfix(BeatmapLevel beatmapLevel, bool isFavorite, ref UnityEngine.UI.Image ____favoritesBadgeImage)
+        private static void Postfix(BeatmapLevel __0, bool isFavorite, ref UnityEngine.UI.Image ____favoritesBadgeImage)
         {
-            var hash = SongCore.Collections.GetCustomLevelHash(beatmapLevel.levelID);
+            var hash = SongCore.Collections.GetCustomLevelHash(__0.levelID);
             if (string.IsNullOrEmpty(hash)) return;
             var voteStatus = Plugin.CurrentVoteStatus(hash);
 
