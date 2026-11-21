@@ -1,5 +1,6 @@
 using BeatSaberMarkupLanguage;
 using Legato.Presentation;
+using Legato.Platform;
 using BeatSaberMarkupLanguage.Attributes;
 using BeatSaberMarkupLanguage.Components;
 using System.Linq;
@@ -49,7 +50,7 @@ namespace BeatSaverVoting.UI
             public string hash;
         }
 
-        private Legato.Platform.PlatformAuthentication _authentication;
+        private PlatformAuthentication _authentication;
         internal BeatmapLevel lastSong;
         private Song _lastBeatSaverSong;
         private readonly string _userAgent = $"BeatSaverVoting/{Assembly.GetExecutingAssembly().GetName().Version}";
@@ -95,7 +96,7 @@ namespace BeatSaverVoting.UI
             if (!resultsView) return false;
             var platformModel = Resources.FindObjectsOfTypeAll<PlatformLeaderboardsModel>().FirstOrDefault();
             if (platformModel == null) return false;
-            _authentication = Legato.Platform.PlatformAuthentication.FromLeaderboards(platformModel);
+            _authentication = PlatformAuthentication.FromLeaderboards(platformModel);
             
 
             try
@@ -312,6 +313,44 @@ namespace BeatSaverVoting.UI
         {
             UpdateView("Voting...");
 
+#if LEGATO_STEAM_WEB_AUTH
+            var identity = _authentication.GetIdentity();
+            while (!identity.IsCompleted)
+                yield return null;
+            if (identity.IsFaulted || identity.IsCanceled)
+            {
+                UpdateView("Authentication failed");
+                callback?.Invoke(hash, false, false, currentVoteCount);
+                yield break;
+            }
+
+            if (identity.Result.Platform == AuthenticationPlatform.Steam)
+            {
+                var lifetime = voteTitle.destroyCancellationToken;
+                var ticketRequest = SteamWebTicket.Create(string.Empty, TimeSpan.FromSeconds(15), lifetime);
+                while (!ticketRequest.IsCompleted)
+                    yield return null;
+                if (ticketRequest.IsFaulted || ticketRequest.IsCanceled)
+                {
+                    if (ticketRequest.Exception is AggregateException error)
+                        Logging.log.Warn("Steam web ticket request failed: " + error.GetBaseException().Message);
+                    UpdateView("Authentication failed");
+                    callback?.Invoke(hash, false, false, currentVoteCount);
+                    yield break;
+                }
+
+                using var ticket = ticketRequest.Result;
+                using var releaseOnDestroy = lifetime.Register(ticket.Dispose);
+                yield return PerformVote(hash, new Payload
+                {
+                    auth = new Auth { steamId = identity.Result.UserId, proof = ticket.Token },
+                    direction = upvote,
+                    hash = hash
+                }, currentVoteCount, callback);
+                yield break;
+            }
+#endif
+
             var task = _authentication.GetCredentials();
             while (!task.IsCompleted)
                 yield return null;
@@ -325,11 +364,11 @@ namespace BeatSaverVoting.UI
             var authToken = credentials.Proof;
             var userId = credentials.UserId;
 
-            if (credentials.Platform == Legato.Platform.AuthenticationPlatform.Steam)
+            if (credentials.Platform == AuthenticationPlatform.Steam)
             {
                 yield return PerformVote(hash, new Payload {auth = new Auth { steamId = userId, proof = authToken }, direction = upvote, hash = hash}, currentVoteCount, callback);
             }
-            else if (credentials.Platform == Legato.Platform.AuthenticationPlatform.Meta)
+            else if (credentials.Platform == AuthenticationPlatform.Meta)
             {
                 yield return PerformVote(hash, new Payload { auth = new Auth { oculusId = userId, proof = authToken }, direction = upvote, hash = hash}, currentVoteCount, callback);
             }
