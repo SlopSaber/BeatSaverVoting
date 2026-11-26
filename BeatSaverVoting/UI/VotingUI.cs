@@ -153,7 +153,7 @@ namespace BeatSaverVoting.UI
 
         private void SetColors()
         {
-#if LEGATO_HMUI_LEGACY_GRAPHICS
+#if LEGATO_HMUI_ACTIVATION_ENUMS
             var upArrow = upButton.GetComponent<ButtonIconImage>().Image;
             var downArrow = downButton.GetComponent<ButtonIconImage>().Image;
             upArrow.color = new Color(0.341f, 0.839f, 0.341f);

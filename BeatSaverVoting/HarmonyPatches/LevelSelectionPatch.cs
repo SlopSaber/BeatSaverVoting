@@ -1,6 +1,6 @@
 ﻿using HarmonyLib;
 using UnityEngine;
-#if LEGATO_HMUI_LEGACY_GRAPHICS
+#if LEGATO_HMUI_ACTIVATION_ENUMS
 using BadgeImage = UnityEngine.UI.RawImage;
 #else
 using BadgeImage = UnityEngine.UI.Image;
@@ -31,7 +31,7 @@ namespace BeatSaverVoting.HarmonyPatches
                 Plugin.VoteType.Downvote => isFavorite ? Plugin.favoriteDownvoteIcon : Plugin.downvoteIcon,
                 _ => Plugin.favoriteIcon
             };
-#if LEGATO_HMUI_LEGACY_GRAPHICS
+#if LEGATO_HMUI_ACTIVATION_ENUMS
             ____favoritesBadgeImage.texture = icon.texture;
 #else
             ____favoritesBadgeImage.sprite = icon;
