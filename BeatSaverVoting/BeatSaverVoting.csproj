@@ -202,7 +202,8 @@
     <LegatoManifestFile>manifest.json</LegatoManifestFile>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="LegatoBS" Version="0.1.2-chaos.32" PrivateAssets="all" />
+    <PackageReference Include="LegatoBS" Version="0.1.2-chaos.32" PrivateAssets="all" Condition="'$(LegatoTargetVersion)' != '1.11.1'" />
+    <PackageReference Include="LegatoBS" Version="0.1.2-chaos.124" PrivateAssets="all" Condition="'$(LegatoTargetVersion)' == '1.11.1'" />
   </ItemGroup>
   <Import Project="Sdk.targets" Sdk="Microsoft.NET.Sdk" />
   <Import Project="..\BSIPA.Layout.targets" Condition="Exists('$(GameDirectory)\IPA\Data\Managed\IPA.Loader.dll') OR Exists('$(BeatSaberDir)\IPA\Data\Managed\IPA.Loader.dll')" />

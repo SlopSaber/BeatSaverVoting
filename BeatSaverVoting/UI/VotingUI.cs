@@ -51,6 +51,10 @@ namespace BeatSaverVoting.UI
         }
 
         private PlatformAuthentication _authentication;
+#if LEGATO_HMUI_ACTIVATION_ENUMS
+        private static readonly FieldAccessor<ResultsViewController, IDifficultyBeatmap>.Accessor ResultsDifficulty =
+            FieldAccessor<ResultsViewController, IDifficultyBeatmap>.GetAccessor("_difficultyBeatmap");
+#endif
         internal BeatmapLevel lastSong;
         private Song _lastBeatSaverSong;
         private readonly string _userAgent = $"BeatSaverVoting/{Assembly.GetExecutingAssembly().GetName().Version}";
@@ -75,7 +79,7 @@ namespace BeatSaverVoting.UI
             }
         }
         private bool _downInteractable = true;
-        private bool _isSetup;
+        private ResultsViewController _resultsView;
         [UIValue("DownInteractable")]
         public bool DownInteractable
         {
@@ -89,14 +93,15 @@ namespace BeatSaverVoting.UI
 
         internal bool Setup()
         {
-            if (_isSetup) return true;
+            if (_resultsView) return true;
 
             var resultsView = Resources.FindObjectsOfTypeAll<ResultsViewController>().FirstOrDefault();
 
             if (!resultsView) return false;
-            var platformModel = Resources.FindObjectsOfTypeAll<PlatformLeaderboardsModel>().FirstOrDefault();
-            if (platformModel == null) return false;
-            _authentication = PlatformAuthentication.FromLeaderboards(platformModel);
+            _authentication = Resources.FindObjectsOfTypeAll<PlatformLeaderboardsModel>()
+                .Select(PlatformAuthentication.FromLeaderboards)
+                .FirstOrDefault(authentication => authentication.Available);
+            if (_authentication == null) return false;
             
 
             try
@@ -108,9 +113,9 @@ namespace BeatSaverVoting.UI
                 return false;
             }
 
-            resultsView.didActivateEvent += ResultsView_didActivateEvent;
             SetColors();
-            _isSetup = true;
+            _resultsView = resultsView;
+            _resultsView.didActivateEvent += ResultsView_didActivateEvent;
             return true;
         }
 
@@ -148,6 +153,12 @@ namespace BeatSaverVoting.UI
 
         private void SetColors()
         {
+#if LEGATO_HMUI_LEGACY_GRAPHICS
+            var upArrow = upButton.GetComponent<ButtonIconImage>().Image;
+            var downArrow = downButton.GetComponent<ButtonIconImage>().Image;
+            upArrow.color = new Color(0.341f, 0.839f, 0.341f);
+            downArrow.color = new Color(0.984f, 0.282f, 0.305f);
+#else
             var upArrow = upButton.GetComponentInChildren<ImageView>();
             var downArrow = downButton.GetComponentInChildren<ImageView>();
 
@@ -155,10 +166,18 @@ namespace BeatSaverVoting.UI
 
             SetupButtonAnimation(upButton, new Color(0.341f, 0.839f, 0.341f));
             SetupButtonAnimation(downButton, new Color(0.984f, 0.282f, 0.305f));
+#endif
         }
 
+#if LEGATO_HMUI_ACTIVATION_ENUMS
+        private void ResultsView_didActivateEvent(bool firstActivation, ViewController.ActivationType activationType)
+#else
         private void ResultsView_didActivateEvent(bool firstActivation, bool addedToHierarchy, bool screenSystemEnabling)
+#endif
         {
+#if LEGATO_HMUI_ACTIVATION_ENUMS
+            lastSong = ResultsDifficulty(ref _resultsView)?.level;
+#endif
             GetVotesForMap();
         }
 
@@ -175,7 +194,7 @@ namespace BeatSaverVoting.UI
 
         private void GetVotesForMap()
         {
-            var isCustomLevel = lastSong.levelID.StartsWith("custom_level_");
+            var isCustomLevel = lastSong?.levelID.StartsWith("custom_level_", StringComparison.Ordinal) == true;
             _lastBeatSaverSong = null;
             UpInteractable = false;
             DownInteractable = false;
@@ -429,11 +448,10 @@ namespace BeatSaverVoting.UI
 
             var hasPreviousVote = Plugin.votedSongs.ContainsKey(hash);
 
-            UpInteractable = !upvote;
-            DownInteractable = upvote;
-
-            if (hash == _lastBeatSaverSong.hash)
+            if (_lastBeatSaverSong != null && string.Equals(hash, _lastBeatSaverSong.hash, StringComparison.OrdinalIgnoreCase))
             {
+                UpInteractable = !upvote;
+                DownInteractable = upvote;
                 if (hasPreviousVote)
                 {
                     var diff = upvote ? 1 : -1;
@@ -451,17 +469,12 @@ namespace BeatSaverVoting.UI
 
                 voteText.text = GetScoreFromVotes(_lastBeatSaverSong.upVotes, _lastBeatSaverSong.downVotes);
             }
-            else
-            {
-                // Fallback to total
-                voteText.text = newTotal.ToString();
-            }
 
             if (!Plugin.votedSongs.ContainsKey(hash) || Plugin.votedSongs[hash].voteType != (upvote ? Plugin.VoteType.Upvote : Plugin.VoteType.Downvote))
             {
                 Plugin.votedSongs[hash] = new Plugin.SongVote(hash, upvote ? Plugin.VoteType.Upvote : Plugin.VoteType.Downvote);
                 Plugin.WriteVotes();
-                Plugin.tableView.RefreshCellsContent();
+                Plugin.tableView?.RefreshCellsContent();
             }
         }
     }

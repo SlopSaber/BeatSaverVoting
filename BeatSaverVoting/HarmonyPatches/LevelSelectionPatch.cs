@@ -1,5 +1,10 @@
 ﻿using HarmonyLib;
 using UnityEngine;
+#if LEGATO_HMUI_LEGACY_GRAPHICS
+using BadgeImage = UnityEngine.UI.RawImage;
+#else
+using BadgeImage = UnityEngine.UI.Image;
+#endif
 
 namespace BeatSaverVoting.HarmonyPatches
 {
@@ -7,7 +12,7 @@ namespace BeatSaverVoting.HarmonyPatches
     [HarmonyPatch("SetDataFromLevelAsync", MethodType.Normal)]
     internal class LevelListTableCellSetDataFromLevel
     {
-        private static void Postfix(BeatmapLevel __0, bool isFavorite, ref UnityEngine.UI.Image ____favoritesBadgeImage)
+        private static void Postfix(BeatmapLevel __0, bool isFavorite, BadgeImage ____favoritesBadgeImage)
         {
             var hash = SongCore.Collections.GetCustomLevelHash(__0.levelID);
             if (string.IsNullOrEmpty(hash)) return;
@@ -20,18 +25,17 @@ namespace BeatSaverVoting.HarmonyPatches
 
             ____favoritesBadgeImage.enabled = true;
 
-            switch (voteStatus)
+            Sprite icon = voteStatus switch
             {
-                case Plugin.VoteType.Upvote:
-                    ____favoritesBadgeImage.sprite = isFavorite ? Plugin.favoriteUpvoteIcon : Plugin.upvoteIcon;
-                    break;
-                case Plugin.VoteType.Downvote:
-                    ____favoritesBadgeImage.sprite = isFavorite ? Plugin.favoriteDownvoteIcon : Plugin.downvoteIcon;
-                    break;
-                default:
-                    ____favoritesBadgeImage.sprite = Plugin.favoriteIcon;
-                    break;
-            }
+                Plugin.VoteType.Upvote => isFavorite ? Plugin.favoriteUpvoteIcon : Plugin.upvoteIcon,
+                Plugin.VoteType.Downvote => isFavorite ? Plugin.favoriteDownvoteIcon : Plugin.downvoteIcon,
+                _ => Plugin.favoriteIcon
+            };
+#if LEGATO_HMUI_LEGACY_GRAPHICS
+            ____favoritesBadgeImage.texture = icon.texture;
+#else
+            ____favoritesBadgeImage.sprite = icon;
+#endif
 
             if (____favoritesBadgeImage.rectTransform.sizeDelta.x < 3.5f)
             {
