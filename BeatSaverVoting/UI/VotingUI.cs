@@ -115,7 +115,9 @@ namespace BeatSaverVoting.UI
 
             SetColors();
             _resultsView = resultsView;
+#if !LEGATO_EARLY_STANDARD_MAPS
             _resultsView.didActivateEvent += ResultsView_didActivateEvent;
+#endif
             return true;
         }
 
@@ -143,6 +145,7 @@ namespace BeatSaverVoting.UI
             return animation;
         }
 
+#if !LEGATO_EARLY_STANDARD_MAPS
         private static void SetupButtonAnimation(Component t, Color c)
         {
             var anim = t.GetComponent<ButtonStaticAnimations>();
@@ -150,10 +153,11 @@ namespace BeatSaverVoting.UI
             anim.SetField("_normalClip", GenerateButtonAnimation(c.r, c.g, c.b, 0.502f, 1, 1));
             anim.SetField("_highlightedClip", GenerateButtonAnimation(c.r, c.g, c.b, 1, 1.5f, 1.5f));
         }
+#endif
 
         private void SetColors()
         {
-#if LEGATO_HMUI_ACTIVATION_ENUMS
+#if LEGATO_HMUI_ACTIVATION_ENUMS || LEGATO_EARLY_STANDARD_MAPS
             var upArrow = upButton.GetComponent<ButtonIconImage>().Image;
             var downArrow = downButton.GetComponent<ButtonIconImage>().Image;
             upArrow.color = new Color(0.341f, 0.839f, 0.341f);
@@ -169,6 +173,14 @@ namespace BeatSaverVoting.UI
 #endif
         }
 
+#if LEGATO_EARLY_STANDARD_MAPS
+        internal void ResultsActivated(ResultsViewController view)
+        {
+            if (view != _resultsView) return;
+            lastSong = view.difficultyLevel?.level;
+            GetVotesForMap();
+        }
+#else
 #if LEGATO_HMUI_ACTIVATION_ENUMS
         private void ResultsView_didActivateEvent(bool firstActivation, ViewController.ActivationType activationType)
 #else
@@ -180,6 +192,7 @@ namespace BeatSaverVoting.UI
 #endif
             GetVotesForMap();
         }
+#endif
 
         [UIAction("up-pressed")]
         private void UpvoteButtonPressed()
@@ -194,7 +207,11 @@ namespace BeatSaverVoting.UI
 
         private void GetVotesForMap()
         {
+#if LEGATO_EARLY_STANDARD_MAPS
+            var isCustomLevel = lastSong != null && !string.IsNullOrEmpty(SongCore.Collections.GetCustomLevelHash(lastSong.levelID));
+#else
             var isCustomLevel = lastSong?.levelID.StartsWith("custom_level_", StringComparison.Ordinal) == true;
+#endif
             _lastBeatSaverSong = null;
             UpInteractable = false;
             DownInteractable = false;
@@ -474,7 +491,11 @@ namespace BeatSaverVoting.UI
             {
                 Plugin.votedSongs[hash] = new Plugin.SongVote(hash, upvote ? Plugin.VoteType.Upvote : Plugin.VoteType.Downvote);
                 Plugin.WriteVotes();
+#if LEGATO_EARLY_STANDARD_MAPS
+                Plugin.tableView?.ReloadData();
+#else
                 Plugin.tableView?.RefreshCellsContent();
+#endif
             }
         }
     }

@@ -104,7 +104,13 @@ namespace BeatSaverVoting
             VotingView.lastSong = data == null ? null : Legato.Gameplay.GameplaySceneAccess.Level(data);
         }
 
+#if LEGATO_EARLY_STANDARD_MAPS
+        internal static void ResultsActivated(ResultsViewController view) => VotingView.ResultsActivated(view);
+
+        private static void BSEvents_menuSceneLoadedFresh(GameSceneSetupData data)
+#else
         private static void BSEvents_menuSceneLoadedFresh(ScenesTransitionSetupData data)
+#endif
         {
             if (_coroutineRunner == null)
             {
@@ -122,11 +128,19 @@ namespace BeatSaverVoting
             {
                 if (frame % 5 == 0 && VotingView.Setup())
                 {
+#if LEGATO_EARLY_STANDARD_MAPS
+                    var tableViewController = Resources.FindObjectsOfTypeAll<StandardLevelListTableView>().FirstOrDefault(view => view.gameObject.scene.IsValid());
+                    if (tableViewController != null)
+                    {
+                        tableView = tableViewController.GetField<HMUI.TableView, StandardLevelListTableView>("_tableView");
+                    }
+#else
                     var tableViewController = Resources.FindObjectsOfTypeAll<LevelCollectionTableView>().FirstOrDefault();
                     if (tableViewController != null)
                     {
                         tableView = tableViewController.GetField<HMUI.TableView, LevelCollectionTableView>("_tableView");
                     }
+#endif
 
                     yield break;
                 }
